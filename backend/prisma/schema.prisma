@@ -1,0 +1,149 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  DISPATCHER
+  RIDER
+  CUSTOMER
+}
+
+enum OrderStatus {
+  PENDING
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  password      String
+  phone         String?
+  role          Role           @default(CUSTOMER)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  riderProfile  Rider?
+  notifications Notification[]
+
+  @@index([role])
+}
+
+model Business {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+}
+
+model Rider {
+  id                String       @id @default(cuid())
+  userId            String       @unique
+  vehicleType       String?
+  vehiclePlate      String?
+  isAvailable       Boolean      @default(true)
+  currentLatitude   Float?
+  currentLongitude  Float?
+  locationAccuracy  Float?
+  locationUpdatedAt DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments       Assignment[]
+
+  @@index([isAvailable])
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  reference         String        @unique
+  externalReference String?       @unique
+  externalSource    String?
+  businessId        String?
+  customerName      String
+  customerPhone     String
+  pickupAddress     String
+  dropoffAddress    String
+  status            OrderStatus   @default(PENDING)
+  paymentMethod     PaymentMethod @default(CASH)
+  amount            Float         @default(0)
+  notes             String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  business          Business?     @relation(fields: [businessId], references: [id])
+  assignment        Assignment?
+  events            TrackingEvent[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([externalSource])
+}
+
+model Assignment {
+  id             String          @id @default(cuid())
+  orderId        String          @unique
+  riderId        String
+  assignedAt     DateTime        @default(now())
+  completedAt    DateTime?
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider          Rider           @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  reconciliation Reconciliation?
+
+  @@index([riderId])
+}
+
+model TrackingEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Reconciliation {
+  id            String     @id @default(cuid())
+  assignmentId  String     @unique
+  cashCollected Float      @default(0)
+  cashRemitted  Float      @default(0)
+  variance      Float      @default(0)
+  note          String?
+  createdAt     DateTime   @default(now())
+  assignment    Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}

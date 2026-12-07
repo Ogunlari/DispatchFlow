@@ -1,0 +1,19 @@
+{
+  "name": "dispatchflow",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n frontend,backend -c blue,green \"npm run dev -w frontend\" \"npm run dev -w backend\"",
+    "build": "npm run build -w frontend",
+    "start": "npm run start -w backend",
+    "test": "npm run test -w backend",
+    "env:setup": "node -e \"const fs=require('node:fs');const target='backend/.env';if(fs.existsSync(target)){console.log('backend/.env already exists');process.exit(0)}fs.copyFileSync('.env.example',target);console.log('Created backend/.env from .env.example')\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
